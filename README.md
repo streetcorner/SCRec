@@ -72,6 +72,23 @@ For each dataset, we evaluated all eight combinations of alignment weight λ₁ 
 
 Shared settings: embedding dimension 64, AdamW learning rate 0.003, weight decay 0.001, 1% warmup followed by cosine decay, 256 seed users per batch, fanouts [10, 5], maximum simplicial order 2, diffusion α = 0.15 and ε = 1e-8. Graph construction samples 1% of eligible co-occurrence pairs per neighborhood, with at least one pair when available. The historical thresholds are item–item count ≥ 3 and user–user count > 3. The alignment term uses λ₁. The configurations retain the legacy `lambda2` and `inter_batch` fields for comparison with run records; the released objective and neighbor sampler use the settings described above. [Yelp defaults](configs/yelp.json) · [Gowalla defaults](configs/gowalla.json) · [Tmall defaults](configs/tmall.json)
 
+### Validate a default, then optionally refit it
+
+Each dataset has a checked-in default. To fit just that configuration on the training split and inspect its validation history, use the following Yelp example:
+
+```bash
+python prepare.py yelp
+CUDA_VISIBLE_DEVICES=0 python run.py yelp --stage validate
+```
+
+This writes the best validation checkpoint and its selected epoch to `work/runs/yelp/validate/`. To use that selection in a fresh train + validation refit:
+
+```bash
+CUDA_VISIBLE_DEVICES=0 python run.py yelp --stage refit --selection work/runs/yelp/validate/selection.json --output work/runs/yelp/refit-from-default
+```
+
+Use the published 90-epoch Yelp selection directly with the quick-start command above. The same validation-only and refit options work with the Gowalla and Tmall defaults.
+
 ### Optional: repeat the search
 
 To repeat both phases for Yelp, run:

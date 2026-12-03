@@ -165,14 +165,14 @@ def run(args):
     label_name = "test" if phase == "refit" else "validation"
     # The train process reads test labels only after the refit checkpoint has been saved.
     if (
-        phase == "search"
+        phase != "refit"
         and matrix_digest(load_npz(data / "validation.npz"))
         != read(ROOT / "configs/splits.json")[args.dataset]["validation"]
     ):
         raise ValueError("Unexpected validation split")
     ops = operators(work, args.dataset, split, cfg, args.workers)
     settings = {
-        "phase": phase,
+        "phase": "refit" if phase == "refit" else "search",
         "training_matrix": str(data / f"{split}.npz"),
         "operators": str(ops),
         label_name + "_matrix": str(data / f"{label_name}.npz"),
@@ -195,12 +195,16 @@ def run(args):
         return
     output.mkdir(parents=True, exist_ok=False)
     candidates = []
-    for index, (weight, temp, dropout) in enumerate(GRID):
+    trials = list(enumerate(GRID))
+    if phase == "validate":
+        preset = (cfg["lambda1"], cfg["temp"], cfg["dropout"])
+        trials = [(GRID.index(preset), preset)]
+    for index, (weight, temp, dropout) in trials:
         run_args = dict(
             train_args, epoch=100, lambda1=weight, temp=temp, dropout=dropout
         )
         trial = output / f"grid_{index:02d}"
-        print(f"Search {index + 1}/{len(GRID)}: {trial}", flush=True)
+        print(f"Validating grid candidate {index}: {trial}", flush=True)
         if launch(trial, dict(settings, args=run_args), env):
             best = read(trial / "best_validation.json")
             score = best["metrics"]["recall@20"]
@@ -232,7 +236,9 @@ def run(args):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("dataset", choices=DATASETS)
-    parser.add_argument("--stage", choices=["search", "refit"], default="refit")
+    parser.add_argument(
+        "--stage", choices=["validate", "search", "refit"], default="refit"
+    )
     parser.add_argument("--work-dir", type=Path, default=Path("work"))
     parser.add_argument(
         "--workers",
