@@ -1,0 +1,21 @@
+name: screc
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - python=3.9.13
+  - pip=24.2
+  - pip:
+      - --extra-index-url https://download.pytorch.org/whl/cu124
+      - --find-links https://data.pyg.org/whl/torch-2.4.0+cu124.html
+      - torch==2.4.0+cu124
+      - torch-geometric==2.1.0.post1
+      - torch-scatter==2.1.2+pt24cu124
+      - torch-sparse==0.6.18+pt24cu124
+      - numpy==1.26.3
+      - scipy==1.13.1
+      - numba==0.60.0
+      - networkx==3.0
+      - pandas==2.3.1
+      - transformers==4.53.2
+      - tqdm==4.65.0

@@ -1,0 +1,35 @@
+name: Reproducibility checks
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    env:
+      PIP_NO_CACHE_DIR: "1"
+      OMP_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: conda-incubator/setup-miniconda@v3
+        with:
+          miniforge-version: latest
+          activate-environment: screc
+          environment-file: environment.yml
+          auto-activate-base: false
+      - name: Inspect installed experiment packages
+        shell: bash -el {0}
+        run: |
+          python -c "import torch, torch_scatter, torch_sparse, torch_geometric; print(torch.__version__, torch.version.cuda, torch_scatter.__version__, torch_sparse.__version__, torch_geometric.__version__)"
+      - name: Rebuild and check the three benchmark splits
+        shell: bash -el {0}
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y libarchive-tools
+          python prepare.py all
+      - name: Exercise search and refit on a small fixture
+        shell: bash -el {0}
+        run: python tests/smoke.py

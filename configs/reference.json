@@ -1,0 +1,38 @@
+{
+  "yelp": {
+    "validation_recall20": 0.09726024368913089,
+    "selected_epoch": 90,
+    "eligible_test_users": 29530,
+    "test": {
+      "recall@20": 0.10400252019045331,
+      "ndcg@20": 0.09045387222324569,
+      "recall@40": 0.16414621642193059,
+      "ndcg@40": 0.11214270153198269
+    },
+    "grid_id": 4
+  },
+  "tmall": {
+    "validation_recall20": 0.07170911377698655,
+    "selected_epoch": 98,
+    "eligible_test_users": 47528,
+    "test": {
+      "recall@20": 0.08055573153508666,
+      "ndcg@20": 0.05639559201261399,
+      "recall@40": 0.12518115630598592,
+      "ndcg@40": 0.07188660493861178
+    },
+    "grid_id": 4
+  },
+  "gowalla": {
+    "validation_recall20": 0.17973817094782987,
+    "selected_epoch": 92,
+    "eligible_test_users": 38234,
+    "test": {
+      "recall@20": 0.1909731591908369,
+      "ndcg@20": 0.1150942985919073,
+      "recall@40": 0.26702743206982543,
+      "ndcg@40": 0.13515832116556112
+    },
+    "grid_id": 0
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "yelp": {
+    "train": "d0170d40f6566a11e2c43bec04a94bfbc653df3e011d7aeb76521a5db36b54c2",
+    "validation": "753eb0ccbce2599e7fa9a80eb556dfb10f6c187d6c1b6d1df1fe5405d662225d",
+    "test": "9bd4943349eb1c3e52f8f7240ac4c2371b92c9768db4404adaa5377e496ee273",
+    "merged": "62cc4aff9d58b49bc7bcd3c03faa4a5abe5dabab92b862e923155dc7385e7f05"
+  },
+  "tmall": {
+    "train": "45410a7e5f4d4b6fabf755c42ac73ca37b560b05dcf542f6b0ad2f44ce289791",
+    "validation": "dcfd07f49cb59898846ba3f70a62b7ba8fc4138267b11021ad0d7d752177707f",
+    "test": "de5df7342ff6acf9b25c387237105c062cd591559692644638297b314804642f",
+    "merged": "350505f6ebe589ca7fa6b5cf078b62701eaf8dedad43c67d52e138b378590803"
+  },
+  "gowalla": {
+    "train": "cd6ea6c0468dc88aa54ca1912aa3996ef7bf3dd3be2459dc9e91306cb3bd7a57",
+    "validation": "67edc0226bc4142f4936c72ab3746e5ec6af98e0b5ad70e6ef4eadb0179d29f5",
+    "test": "4b114c45e2a5ea0c80ff35860232475e91fbc99bad30e057af1147874000a58c",
+    "merged": "267d6b02e472c0b7b1c7e9a137cbc176bc0269648fae1bb3db09daaef5dd1b4c"
+  }
+}
