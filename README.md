@@ -62,11 +62,13 @@ Yelp uses the upstream HCCF train, validation and test matrices. Gowalla and Tma
 
 For each dataset, we evaluated all eight combinations of alignment weight λ₁ ∈ {0.01, 0.05}, temperature τ ∈ {0.10, 0.15} and dropout ∈ {0, 0.10}. Each run used the training interactions for graph construction and fitting, and evaluated validation Recall@20 after each of 100 epochs. We selected the highest user-macro validation Recall@20, breaking ties by earlier epoch and then grid order. A candidate with nonfinite loss is ineligible. The refit rebuilds the graph on train + validation, reinitializes the model with seed 42 and trains for the selected number of epochs. The cosine scheduler retains its original 100-epoch horizon.
 
-| Dataset | Layers | λ₁ | τ | Dropout | HiPPR pruning¹ | Refit epochs |
-|---|---:|---:|---:|---:|---|---:|
-| Yelp | 2 | 0.05 | 0.10 | 0 | Absolute, 1e-4 | 90 |
-| Gowalla | 2 | 0.01 | 0.10 | 0 | Row quantile, 0.90 | 92 |
-| Tmall | 1 | 0.05 | 0.10 | 0 | Absolute, 1e-4 | 98 |
+All three validation-selected configurations use zero edge dropout.
+
+| Dataset | Layers | λ₁ | τ | HiPPR pruning¹ | Refit epochs |
+|---|---:|---:|---:|---|---:|
+| Yelp | 2 | 0.05 | 0.10 | Absolute, 1e-4 | 90 |
+| Gowalla | 2 | 0.01 | 0.10 | Row quantile, 0.90 | 92 |
+| Tmall | 1 | 0.05 | 0.10 | Absolute, 1e-4 | 98 |
 
 ¹ Keep entries strictly above the cutoff. For Gowalla, compute the quantile over positive entries separately for each source row and order.
 
