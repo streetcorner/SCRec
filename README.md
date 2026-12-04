@@ -4,7 +4,7 @@
 
 SCRec learns user and item embeddings from implicit feedback. It aligns a local graph encoder with a first-order simplicial diffusion view and concatenates the first- and second-order views for a second BPR ranking term. This repository contains the B1+B2 model, graph construction, validation search and full-catalog evaluation for Yelp, Gowalla and Tmall.
 
-## Reproduce one result
+## Run SCRec
 
 The following commands reproduce the **Yelp train + validation refit** using the configuration selected on validation Recall@20. Use `gowalla` or `tmall` in the same commands for the other benchmarks.
 
@@ -44,7 +44,7 @@ Reference experiments used Linux x86-64 and **one NVIDIA GeForce RTX 3090 (24 Gi
 | NumPy / SciPy / Numba | 1.26.3 / 1.13.1 / 0.60.0 |
 | NetworkX / Transformers | 3.0 / 4.53.2 |
 
-The default graph builder uses eight CPU processes. Use `--workers 2` to reduce parallelism. Sparse diffusion consumes substantial **host RAM and disk**, particularly on Gowalla: its train-only first-order operator had over 1.17 billion stored entries. Put `--work-dir /path/to/large/disk/screc` on **each** command to relocate downloads, data, graph caches and default outputs. Search and refit use separate graph caches. The launcher reuses completed matching caches. Supply a fresh `--output` to repeat a run while preserving its artifacts.
+The default graph builder uses eight CPU processes. Use `--workers 2` to reduce parallelism. Allow sufficient host RAM and disk for the sparse diffusion operators, particularly on Gowalla. Put `--work-dir /path/to/large/disk/screc` on **each** command to relocate downloads, data, graph caches and default outputs. Search and refit use separate graph caches. The launcher reuses completed matching caches. Supply a fresh `--output` to repeat a run while preserving its artifacts.
 
 ## Data and splits
 
@@ -62,11 +62,11 @@ Yelp uses the upstream HCCF train, validation and test matrices. Gowalla and Tma
 
 For each dataset, we evaluated all eight combinations of alignment weight λ₁ ∈ {0.01, 0.05}, temperature τ ∈ {0.10, 0.15} and dropout ∈ {0, 0.10}. Each run used the training interactions for graph construction and fitting, and evaluated validation Recall@20 after each of 100 epochs. We selected the highest user-macro validation Recall@20, breaking ties by earlier epoch and then grid order. A candidate with nonfinite loss is ineligible. The refit rebuilds the graph on train + validation, reinitializes the model with seed 42 and trains for the selected number of epochs. The cosine scheduler retains its original 100-epoch horizon.
 
-| Dataset | Layers | λ₁ | τ | Dropout | HiPPR pruning¹ | Refit epochs | Validation Recall@20 |
-|---|---:|---:|---:|---:|---|---:|---:|
-| Yelp | 2 | 0.05 | 0.10 | 0 | Absolute, 1e-4 | 90 | 0.09726 |
-| Gowalla | 2 | 0.01 | 0.10 | 0 | Row quantile, 0.90 | 92 | 0.17974 |
-| Tmall | 1 | 0.05 | 0.10 | 0 | Absolute, 1e-4 | 98 | 0.07171 |
+| Dataset | Layers | λ₁ | τ | Dropout | HiPPR pruning¹ | Refit epochs |
+|---|---:|---:|---:|---:|---|---:|
+| Yelp | 2 | 0.05 | 0.10 | 0 | Absolute, 1e-4 | 90 |
+| Gowalla | 2 | 0.01 | 0.10 | 0 | Row quantile, 0.90 | 92 |
+| Tmall | 1 | 0.05 | 0.10 | 0 | Absolute, 1e-4 | 98 |
 
 ¹ Keep entries strictly above the cutoff. For Gowalla, compute the quantile over positive entries separately for each source row and order.
 
@@ -104,19 +104,13 @@ python verify.py yelp --rankings work/runs/yelp/refit-from-search/per_user_test.
 
 The same two-stage procedure applies to Gowalla and Tmall. The search writes each trial's validation history and best checkpoint. Only the final refit reads test labels for scoring, after saving the fitted checkpoint.
 
-## Reference results and verification
+## Evaluation and verification
 
-These are **single-seed results for the validation-search and train + validation refit protocol**. We rank all items, mask all interactions used in the final fit, and average Recall and NDCG equally across users with test interactions. Each refitted model was tested once.
+After refitting, SCRec evaluates the model once on the test set. It ranks the full item catalog for each user, masks interactions used in the final fit, and averages Recall and NDCG at 20 and 40 across users with test interactions.
 
-| Dataset | Test users | Recall@20 | NDCG@20 | Recall@40 | NDCG@40 |
-|---|---:|---:|---:|---:|---:|
-| Yelp | 29,530 | 0.10400 | 0.09045 | 0.16415 | 0.11214 |
-| Gowalla | 38,234 | 0.19097 | 0.11509 | 0.26703 | 0.13516 |
-| Tmall | 47,528 | 0.08056 | 0.05640 | 0.12518 | 0.07189 |
+`python prepare.py all --verify-only` checks the interaction fingerprints for each split. After training, run `python verify.py yelp` to recompute the metrics from the saved top-40 rankings and check that the recommendations exclude interactions used for fitting. Use `gowalla` or `tmall` to check the other datasets.
 
-`python prepare.py all --verify-only` checks existing data against the recorded interaction fingerprints. After training, `verify.py` independently scores each user's saved top-40 ranking against the reconstructed test labels, checks the seen-item mask, and prints the difference from all four reference metrics. The default absolute tolerance is 0.001 for a fresh fit; set `--atol 1e-12` for an arithmetic audit of archived rankings. GPU kernels and near-tied scores can produce small variation. [Full-precision reference results](configs/reference.json)
-
-The repository smoke check builds both types of HiPPR operators and exercises validation selection and final scoring on a small graph. Run `python tests/smoke.py` in the environment above. Full benchmark training uses the commands under **Reproduce one result**.
+The repository smoke check builds both types of HiPPR operators and exercises validation selection and final scoring on a small graph. Run `python tests/smoke.py` in the environment above.
 
 ## Implementation
 
