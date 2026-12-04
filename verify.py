@@ -75,7 +75,8 @@ if __name__ == "__main__":
         "--atol",
         type=float,
         default=1e-3,
-        help="Absolute tolerance against recorded reference metrics",
+        help="Maximum absolute difference per metric from the seed-42 refit "
+        "recorded in configs/reference.json (default: %(default)s)",
     )
     args = parser.parse_args()
     check(
