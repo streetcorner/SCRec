@@ -112,7 +112,7 @@ After refitting, SCRec evaluates the model once on the test set. It ranks the fu
 
 `python prepare.py all --verify-only` checks the interaction fingerprints for each split. After training, run `python verify.py yelp` to recompute the metrics from the saved top-40 rankings and check that the recommendations exclude interactions used for fitting. Use `gowalla` or `tmall` to check the other datasets.
 
-For a fresh fit, the verifier compares each metric with the recorded seed-42 reference for this repository's train + validation refit. The default absolute tolerance is 0.001. See the paper for the benchmark results reported at AAAI. [Paper and citation](https://ymwang-cutefish.github.io/papers/screc/)
+For a fresh fit, the verifier compares each metric with the recorded seed-42 reference for this repository's train + validation refit. The default absolute tolerance is 0.001. See the paper for the benchmark results reported at AAAI.
 
 The repository smoke check builds both types of HiPPR operators and exercises validation selection and final scoring on a small graph. Run `python tests/smoke.py` in the environment above.
 
