@@ -18,7 +18,6 @@ from torch_geometric.utils import coalesce, to_undirected
 from transformers import get_cosine_schedule_with_warmup
 
 from evaluation import NAMES, evaluate, labels_from, validation_step, write_json
-from experiment_audit import log_diagnostics
 from matrices import matrix_digest
 from model import simRec
 from utils import scipy_sparse_mat_to_torch_sparse_tensor
@@ -239,7 +238,6 @@ def main():
             u_sub_global = u_sub_global.to(device)
             i_sub_global = i_sub_global.to(device)
             optimizer.zero_grad()
-            model.module.record_diagnostics = batch_count == 1
             loss, loss_r, loss_s = model(
                 n_id,
                 A_sub_bip_normalized,
@@ -250,8 +248,6 @@ def main():
                 pos,
                 neg,
             )
-            if batch_count == 1:
-                log_diagnostics(model.module, epoch, args)
             assert (
                 torch.isfinite(loss)
                 and torch.isfinite(loss_r)

@@ -137,12 +137,6 @@ class simRec(nn.Module):
                     (Z_i_norm_1[iids] * E_i_norm[iids]).sum(1) / self.temp, -5.0, 5.0
                 ).mean()
             )
-            if getattr(self, "record_diagnostics", False):
-                from experiment_audit import alignment_diagnostics
-
-                self.diagnostics = alignment_diagnostics(
-                    Z_u_norm_1, E_u_norm, logits_u1, self.temp
-                )
             loss_s1 = -pos_score + neg_score
             logits_u2 = Z_u_norm_2[uids] @ E_u_norm.T / self.temp
             logits_i2 = Z_i_norm_2[iids] @ E_i_norm.T / self.temp
@@ -181,6 +175,4 @@ class simRec(nn.Module):
                 "loss_s": loss_s.item(),
                 "s1": loss_s1.item(),
             }
-            if getattr(self, "record_diagnostics", False):
-                self.diagnostic_losses = (loss_r, loss_s)
             return (loss, loss_r, loss_s)
