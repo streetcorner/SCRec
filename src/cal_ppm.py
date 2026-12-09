@@ -9,7 +9,7 @@ import numpy as np
 import torch
 from scipy.sparse import coo_matrix, csr_matrix, lil_matrix
 from torch_geometric.data import Data
-from torch_geometric.utils import is_undirected, to_undirected
+from torch_geometric.utils import to_undirected
 from torch_sparse import SparseTensor
 from tqdm import tqdm
 
@@ -36,7 +36,7 @@ def construct_full_graph(adj, graph_path):
                     item_cooccur[items[i], items[j]] += 1
                 else:
                     item_cooccur[items[j], items[i]] += 1
-    print(f"Item co-occurrence graph has {len(item_cooccur)} edges.")
+    print(f"Item pairs before thresholding: {len(item_cooccur)}")
     for users in item_user_dict.values():
         users = list(users)
         for i in range(len(users)):
@@ -45,7 +45,7 @@ def construct_full_graph(adj, graph_path):
                     user_cooccur[users[i], users[j]] += 1
                 else:
                     user_cooccur[users[j], users[i]] += 1
-    print(f"User co-occurrence graph has {len(user_cooccur)} edges.")
+    print(f"User pairs before thresholding: {len(user_cooccur)}")
     adj_item = lil_matrix((num_items, num_items))
     adj_user = lil_matrix((num_users, num_users))
     for user, items in user_item_dict.items():
@@ -58,14 +58,13 @@ def construct_full_graph(adj, graph_path):
         ]
         if not pairs:
             continue
-        top_k = max(1, int(len(pairs) * 0.01))
-        top_pairs = random.sample(pairs, top_k)
-        for (a, b), w in top_pairs:
+        sample_size = max(1, int(len(pairs) * 0.01))
+        sampled_pairs = random.sample(pairs, sample_size)
+        for (a, b), w in sampled_pairs:
             adj_item[a, b] = w
     adj_item = adj_item.tocoo()
     print("Item co-occurrence graph:")
     print(f"  Number of edges: {adj_item.nnz}")
-    print(f"  Number of edges   : {adj_item.nnz}")
     print(
         f"  Min edge weight   : {(adj_item.data.min() if adj_item.nnz > 0 else 'N/A')}"
     )
@@ -85,9 +84,9 @@ def construct_full_graph(adj, graph_path):
         ]
         if not pairs:
             continue
-        top_k = max(1, int(len(pairs) * 0.01))
-        top_pairs = random.sample(pairs, top_k)
-        for (a, b), w in top_pairs:
+        sample_size = max(1, int(len(pairs) * 0.01))
+        sampled_pairs = random.sample(pairs, sample_size)
+        for (a, b), w in sampled_pairs:
             adj_user[a, b] = w
     adj_user = adj_user.tocoo()
     print("User co-occurrence graph:")
@@ -124,40 +123,29 @@ def construct_full_graph(adj, graph_path):
 def cal_ppm(data, adj, ppm_path, args):
     if osp.exists(ppm_path):
         PPM = torch.load(ppm_path)
-        print(" ppm_path:", ppm_path)
-        print(" PPM=", PPM)
         if len(PPM) >= args.order:
+            print(f"Loaded HiPPR operators from {ppm_path}")
             return PPM
-    print("is_undirected", is_undirected(data.edge_index))
     data.edge_index = to_undirected(data.edge_index, num_nodes=data.num_nodes)
-    print(
-        "After transformation, it becomes an undirected graph:",
-        is_undirected(data.edge_index),
-    )
-    print("Preparing parameters for calucating ppr matix...")
     order = args.order
     row, col, temp, adj_matrix_csr, data_values, clique = ({}, {}, {}, {}, {}, {})
     cliqueNum = [0] * (args.order + 1)
     for i in range(1, args.order + 1):
         row[i], col[i], clique[i] = ([], [], [])
         temp[i] = np.ones(i + 1, dtype=int)
-    print("is_undirected", is_undirected(data.edge_index))
     row[1] = data.edge_index[0].numpy()
     col[1] = data.edge_index[1].numpy()
     edges = list(zip(row[1], col[1]))
     cliqueNum[0] = data.num_nodes
     cliqueNum[1] = len(edges)
-    print("Number of edges1:", len(edges))
     if order > 1:
         G = nx.Graph()
-        print("data.num_nodes", data.num_nodes)
         G.add_nodes_from(range(data.num_nodes))
         G.add_edges_from(data.edge_index.numpy().transpose())
         itClique = nx.enumerate_all_cliques(G)
         nextClique = next(itClique)
         while len(nextClique) <= 2:
             nextClique = next(itClique)
-        print("输出第一个三角形nextClique=", nextClique)
         while len(nextClique) <= order + 1:
             tmp_order = len(nextClique) - 1
             clique[tmp_order].append(nextClique)
@@ -168,7 +156,9 @@ def cal_ppm(data, adj, ppm_path, args):
                 nextClique = next(itClique)
             except StopIteration:
                 break
-    print("cliqueNum", cliqueNum)
+    print(f"Graph has {cliqueNum[0]} vertices and {cliqueNum[1]} directed edge entries.")
+    if order > 1:
+        print(f"Triangle count: {cliqueNum[2]}")
     for i in range(1, args.order + 1):
         data_values[i] = np.ones(len(row[i]))
         if i == 1:
@@ -179,10 +169,7 @@ def cal_ppm(data, adj, ppm_path, args):
             adj_matrix_csr[i] = csr_matrix(
                 (data_values[i], (row[i], col[i])), shape=(cliqueNum[0], cliqueNum[i])
             )
-    print("--------------------------------------------------------------")
-    print("Calucating adj_matrix_csr of every order...")
-    print("Calucating ppr matix...")
-    print(ppm_path)
+    print("Computing HiPPR operators...")
     alpha = args.alphappr
     eps = args.eps
     node_id = 0
@@ -238,6 +225,5 @@ def cal_ppm(data, adj, ppm_path, args):
         ppm_coo = torch.sparse_coo_tensor(cur_coo_indices, cur_all_nonzero_values, size)
         PPM[i] = SparseTensor.from_torch_sparse_coo_tensor(ppm_coo)
     torch.save(PPM, ppm_path)
-    print("ppm_path=", ppm_path)
-    print(f"PPM={PPM!r}")
+    print(f"Saved HiPPR operators to {ppm_path}")
     return PPM

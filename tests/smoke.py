@@ -47,7 +47,7 @@ def main():
     args = json.loads((ROOT / "configs/yelp.json").read_text())
     for key in ("epochs", "dataset", "pruning"):
         args.pop(key)
-    args.update(data="yelp", global_operator="p12", lambda3=1e-7, epoch=1)
+    args.update(data="yelp", global_operator="p12", epoch=1)
     torch.set_num_threads(1)
     with tempfile.TemporaryDirectory() as temp:
         tmp = Path(temp)

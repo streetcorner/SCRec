@@ -12,7 +12,6 @@
   "dropout": 0.0,
   "temp": 0.1,
   "lambda1": 0.05,
-  "lambda2": 0.019,
   "alphappr": 0.15,
   "eps": 1e-08,
   "pruning": "absolute"

@@ -28,8 +28,6 @@ class simRec(nn.Module):
         self.Z_i_list_2 = [None] * (l + 1)
         self.temp = args.temp
         self.lambda_1 = args.lambda1
-        self.lambda_2 = args.lambda2
-        self.lambda_3 = args.lambda3
         self.dropout = args.dropout
         self.act = nn.LeakyReLU(0.5)
         self.batch_user = args.batch_user
@@ -137,20 +135,7 @@ class simRec(nn.Module):
                     (Z_i_norm_1[iids] * E_i_norm[iids]).sum(1) / self.temp, -5.0, 5.0
                 ).mean()
             )
-            loss_s1 = -pos_score + neg_score
-            logits_u2 = Z_u_norm_2[uids] @ E_u_norm.T / self.temp
-            logits_i2 = Z_i_norm_2[iids] @ E_i_norm.T / self.temp
-            neg_score = torch.logsumexp(logits_u2, dim=1).mean()
-            neg_score += torch.logsumexp(logits_i2, dim=1).mean()
-            pos_score = (
-                torch.clamp(
-                    (Z_u_norm_2[uids] * E_u_norm[uids]).sum(1) / self.temp, -5.0, 5.0
-                ).mean()
-                + torch.clamp(
-                    (Z_i_norm_2[iids] * E_i_norm[iids]).sum(1) / self.temp, -5.0, 5.0
-                ).mean()
-            )
-            loss_s = self.lambda_1 * loss_s1
+            loss_s = self.lambda_1 * (-pos_score + neg_score)
             u_emb = E_u_norm[uids]
             pos_emb = E_i_norm[pos]
             neg_emb = E_i_norm[neg]
@@ -164,15 +149,5 @@ class simRec(nn.Module):
             neg_scores_high = (u_emb_high * neg_emb_high).sum(-1)
             loss_r_high = -(pos_scores_high - neg_scores_high).sigmoid().log().mean()
             loss_r = loss_r + loss_r_high
-            loss_reg = 0
-            for param in self.parameters():
-                loss_reg += param.norm(2).square()
-            loss_reg *= self.lambda_3
             loss = loss_r + loss_s
-            metrics = {
-                "loss": loss.item(),
-                "loss_r": loss_r.item(),
-                "loss_s": loss_s.item(),
-                "s1": loss_s1.item(),
-            }
             return (loss, loss_r, loss_s)

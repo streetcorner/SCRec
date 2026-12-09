@@ -72,7 +72,7 @@ All three validation-selected configurations use zero edge dropout.
 
 ¹ Keep entries strictly above the cutoff. For Gowalla, compute the quantile over positive entries separately for each source row and order.
 
-Shared settings: embedding dimension 64, AdamW learning rate 0.003, weight decay 0.001, 1% warmup followed by cosine decay, 256 seed users per batch, fanouts [10, 5], maximum simplicial order 2, diffusion α = 0.15 and ε = 1e-8. Graph construction samples 1% of eligible co-occurrence pairs per neighborhood, with at least one pair when available. The historical thresholds are item–item count ≥ 3 and user–user count > 3. The alignment term uses λ₁. The configurations retain the legacy `lambda2` and `inter_batch` fields for comparison with run records; the released objective and neighbor sampler use the settings described above. [Yelp defaults](configs/yelp.json) · [Gowalla defaults](configs/gowalla.json) · [Tmall defaults](configs/tmall.json)
+Shared settings: embedding dimension 64, AdamW learning rate 0.003, weight decay 0.001, 1% warmup followed by cosine decay, 256 seed users per batch, fanouts [10, 5], maximum simplicial order 2, diffusion α = 0.15 and ε = 1e-8. Graph construction samples 1% of eligible co-occurrence pairs per neighborhood, with at least one pair when available. The historical thresholds are item–item count ≥ 3 and user–user count > 3. The alignment term uses λ₁. The `inter_batch` field is retained for compatibility with archived configurations. [Yelp defaults](configs/yelp.json) · [Gowalla defaults](configs/gowalla.json) · [Tmall defaults](configs/tmall.json)
 
 ### Validate a default, then optionally refit it
 
@@ -119,7 +119,7 @@ The repository smoke check builds both types of HiPPR operators and exercises va
 ## Implementation
 
 - `prepare.py` reconstructs the benchmark splits. `run.py` handles graph caches, the optional search and the final fit.
-- `src/gen_ppr.py` and `src/cal_ppm.py` implement simplicial diffusion and graph augmentation. The push kernel draws on the [AccPPR implementation](https://github.com/ccczhen/AccPPR).
+- `src/gen_ppr.py` and `src/cal_ppm.py` implement simplicial diffusion and graph augmentation. For second-order diffusion, SCRec adapts the SOR-based residual push of Chen et al. to pass residuals between vertices and their incident triangles. [Accelerating Personalized PageRank Vector Computation (KDD 2023)](https://doi.org/10.1145/3580305.3599251) · [AccPPR implementation](https://github.com/ccczhen/AccPPR)
 - `src/model.py` defines SCRec. `src/train.py` runs optimization and `src/evaluation.py` implements full-catalog ranking and checkpoint selection.
 
 ## Citation
@@ -127,3 +127,12 @@ The repository smoke check builds both types of HiPPR operators and exercises va
 Yumeng Wang, Wenjun Wang, Qiyao Peng, Mingqiao Zhang, and Minglai Shao. *SCRec: Hierarchical Simplicial Modeling for Self-Supervised Recommendation*. AAAI 2027. [Citation metadata](CITATION.cff)
 
 Qiyao Peng is the corresponding author.
+
+```bibtex
+@inproceedings{wang2027screc,
+  author    = {Wang, Yumeng and Wang, Wenjun and Peng, Qiyao and Zhang, Mingqiao and Shao, Minglai},
+  title     = {{SCRec}: Hierarchical Simplicial Modeling for Self-Supervised Recommendation},
+  booktitle = {Proceedings of the AAAI Conference on Artificial Intelligence},
+  year      = {2027}
+}
+```

@@ -59,18 +59,12 @@ def main():
     batch_user = args.batch_user
     epoch_no = args.epoch
     lambda_1 = args.lambda1
-    lambda_2 = args.lambda2
-    lambda_3 = args.lambda3
     dropout = args.dropout
     lr = args.lr
     weight_decay = args.weight_decay
     print(
         "lambda_1:",
         lambda_1,
-        "lambda_2:",
-        lambda_2,
-        "lambda_3:",
-        lambda_3,
         "temp:",
         temp,
         "lr:",

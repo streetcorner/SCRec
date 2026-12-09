@@ -180,7 +180,7 @@ def run(args):
     train_args = {
         k: v for k, v in cfg.items() if k not in ("dataset", "epochs", "pruning")
     }
-    train_args.update(data=args.dataset, global_operator="p12", lambda3=1e-7)
+    train_args.update(data=args.dataset, global_operator="p12")
     if phase == "refit":
         settings["test_sha256"] = read(ROOT / "configs/splits.json")[args.dataset][
             "test"
