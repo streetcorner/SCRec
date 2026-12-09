@@ -6,12 +6,12 @@ repository-code: "https://github.com/streetcorner/SCRec"
 authors:
   - family-names: Wang
     given-names: Yumeng
+  - family-names: Wang
+    given-names: Wenjun
   - family-names: Peng
     given-names: Qiyao
   - family-names: Zhang
     given-names: Mingqiao
-  - family-names: Wang
-    given-names: Wenjun
   - family-names: Shao
     given-names: Minglai
 preferred-citation:
@@ -22,11 +22,14 @@ preferred-citation:
   authors:
     - family-names: Wang
       given-names: Yumeng
+    - family-names: Wang
+      given-names: Wenjun
     - family-names: Peng
       given-names: Qiyao
     - family-names: Zhang
       given-names: Mingqiao
-    - family-names: Wang
-      given-names: Wenjun
     - family-names: Shao
       given-names: Minglai
+  contact:
+    - family-names: Peng
+      given-names: Qiyao

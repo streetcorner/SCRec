@@ -124,4 +124,6 @@ The repository smoke check builds both types of HiPPR operators and exercises va
 
 ## Citation
 
-Yumeng Wang, Qiyao Peng, Mingqiao Zhang, Wenjun Wang, and Minglai Shao. *SCRec: Hierarchical Simplicial Modeling for Self-Supervised Recommendation*. AAAI 2027. [Citation metadata](CITATION.cff)
+Yumeng Wang, Wenjun Wang, Qiyao Peng, Mingqiao Zhang, and Minglai Shao. *SCRec: Hierarchical Simplicial Modeling for Self-Supervised Recommendation*. AAAI 2027. [Citation metadata](CITATION.cff)
+
+Qiyao Peng is the corresponding author.
