@@ -121,6 +121,7 @@ The repository smoke check builds both types of HiPPR operators and exercises va
 - `prepare.py` reconstructs the benchmark splits. `run.py` handles graph caches, the optional search and the final fit.
 - `src/gen_ppr.py` and `src/cal_ppm.py` implement simplicial diffusion and graph augmentation. For second-order diffusion, SCRec adapts the SOR-based residual push of Chen et al. to pass residuals between vertices and their incident triangles. [Accelerating Personalized PageRank Vector Computation (KDD 2023)](https://doi.org/10.1145/3580305.3599251) · [AccPPR implementation](https://github.com/ccczhen/AccPPR)
 - `src/model.py` defines SCRec. `src/train.py` runs optimization and `src/evaluation.py` implements full-catalog ranking and checkpoint selection.
+- `configs/yelp.json`, `configs/gowalla.json` and `configs/tmall.json` store the validation-selected settings. `configs/splits.json` identifies each data split by its fingerprint. `configs/reference.json` supplies the seed-42 reference values for `verify.py`.
 
 ## Citation
 

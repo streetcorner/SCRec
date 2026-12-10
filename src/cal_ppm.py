@@ -1,4 +1,8 @@
-"""Interaction augmentation and first/second-order sparse HiPPR operators."""
+"""Builds the augmented interaction graph and its sparse HiPPR operators.
+
+Order one uses the graph adjacency. Order two uses incidence between vertices
+and triangles enumerated on the same graph.
+"""
 
 import os.path as osp
 import random
@@ -17,6 +21,7 @@ from parallel_push import iter_parallel
 
 
 def construct_full_graph(adj, graph_path):
+    """Samples same-type co-occurrences and adds them to the user-item edges."""
     print("Constructing item and user co-occurrence graphs...")
     item_threshold = 3
     user_threshold = 3
@@ -25,6 +30,7 @@ def construct_full_graph(adj, graph_path):
     item_user_dict = defaultdict(set)
     item_cooccur = defaultdict(int)
     user_cooccur = defaultdict(int)
+    # Count unordered pairs within user histories and within item audiences.
     for user, item in zip(adj.row, adj.col):
         user_item_dict[user].add(item)
         item_user_dict[item].add(user)
@@ -48,7 +54,9 @@ def construct_full_graph(adj, graph_path):
     print(f"User pairs before thresholding: {len(user_cooccur)}")
     adj_item = lil_matrix((num_items, num_items))
     adj_user = lil_matrix((num_users, num_users))
-    for user, items in user_item_dict.items():
+    # Sampling depends on neighborhood iteration order. Keep it stable for a
+    # fixed seed.
+    for items in user_item_dict.values():
         items = list(items)
         pairs = [
             ((items[i], items[j]), item_cooccur[items[i], items[j]])
@@ -74,7 +82,8 @@ def construct_full_graph(adj, graph_path):
     print(
         f"  Avg edge weight   : {(adj_item.data.mean() if adj_item.nnz > 0 else 'N/A')}"
     )
-    for item, users in item_user_dict.items():
+    # A user pair must exceed the threshold, while an item pair may equal it.
+    for users in item_user_dict.values():
         users = list(users)
         pairs = [
             ((users[i], users[j]), user_cooccur[users[i], users[j]])
@@ -98,7 +107,7 @@ def construct_full_graph(adj, graph_path):
     print(
         f"  Avg edge weight   : {(adj_user.data.mean() if adj_user.nnz > 0 else 'N/A')}"
     )
-    num_users, num_items = adj.shape
+    # Offset item IDs so all three edge types share one vertex space.
     row_ug = adj.row
     col_ug = adj.col + num_users
     row_ii = adj_item.row + num_users
@@ -121,24 +130,36 @@ def construct_full_graph(adj, graph_path):
 
 
 def cal_ppm(data, adj, ppm_path, args):
+    """Loads or computes one sparse vertex-to-vertex operator per order.
+
+    Args:
+        data: The augmented graph, with global IDs for users and items.
+        adj: Original interaction matrix, retained for existing callers.
+        ppm_path: Cache file for this graph and operator configuration.
+        args: Order, restart probability, tolerance, pruning rule and worker count.
+
+    Returns:
+        A mapping from order to a sparse matrix of pruned diffusion weights.
+    """
     if osp.exists(ppm_path):
         PPM = torch.load(ppm_path)
         if len(PPM) >= args.order:
             print(f"Loaded HiPPR operators from {ppm_path}")
             return PPM
+    # Walks can follow either direction of each augmented edge.
     data.edge_index = to_undirected(data.edge_index, num_nodes=data.num_nodes)
     order = args.order
-    row, col, temp, adj_matrix_csr, data_values, clique = ({}, {}, {}, {}, {}, {})
+    row, col, adj_matrix_csr = {}, {}, {}
     cliqueNum = [0] * (args.order + 1)
-    for i in range(1, args.order + 1):
-        row[i], col[i], clique[i] = ([], [], [])
-        temp[i] = np.ones(i + 1, dtype=int)
+    for i in range(2, order + 1):
+        row[i], col[i] = [], []
     row[1] = data.edge_index[0].numpy()
     col[1] = data.edge_index[1].numpy()
-    edges = list(zip(row[1], col[1]))
     cliqueNum[0] = data.num_nodes
-    cliqueNum[1] = len(edges)
+    cliqueNum[1] = len(row[1])
     if order > 1:
+        # Enumeration order determines each simplex's column in the incidence
+        # matrix.
         G = nx.Graph()
         G.add_nodes_from(range(data.num_nodes))
         G.add_edges_from(data.edge_index.numpy().transpose())
@@ -148,9 +169,8 @@ def cal_ppm(data, adj, ppm_path, args):
             nextClique = next(itClique)
         while len(nextClique) <= order + 1:
             tmp_order = len(nextClique) - 1
-            clique[tmp_order].append(nextClique)
             row[tmp_order].extend(nextClique)
-            col[tmp_order].extend(cliqueNum[tmp_order] * temp[tmp_order])
+            col[tmp_order].extend([cliqueNum[tmp_order]] * len(nextClique))
             cliqueNum[tmp_order] += 1
             try:
                 nextClique = next(itClique)
@@ -159,20 +179,15 @@ def cal_ppm(data, adj, ppm_path, args):
     print(f"Graph has {cliqueNum[0]} vertices and {cliqueNum[1]} directed edge entries.")
     if order > 1:
         print(f"Triangle count: {cliqueNum[2]}")
-    for i in range(1, args.order + 1):
-        data_values[i] = np.ones(len(row[i]))
-        if i == 1:
-            adj_matrix_csr[i] = csr_matrix(
-                (data_values[i], (row[i], col[i])), shape=(cliqueNum[0], cliqueNum[0])
-            )
-        else:
-            adj_matrix_csr[i] = csr_matrix(
-                (data_values[i], (row[i], col[i])), shape=(cliqueNum[0], cliqueNum[i])
-            )
+    # Edges connect vertices directly. Triangle columns encode incidence.
+    for i in range(1, order + 1):
+        columns = cliqueNum[0] if i == 1 else cliqueNum[i]
+        adj_matrix_csr[i] = csr_matrix(
+            (np.ones(len(row[i])), (row[i], col[i])), shape=(cliqueNum[0], columns)
+        )
     print("Computing HiPPR operators...")
     alpha = args.alphappr
     eps = args.eps
-    node_id = 0
     all_nonzero_values, all_col_indices, all_row_indices = ({}, {}, {})
     for i in range(1, order + 1):
         all_nonzero_values[i], all_col_indices[i], all_row_indices[i] = ([], [], [])
@@ -183,35 +198,23 @@ def cal_ppm(data, adj, ppm_path, args):
         for i in range(1, order + 1):
             if sum(ppr[i]) == 0:
                 break
-            ppr[i] = torch.tensor(ppr[i])
-            nonzero_mask = ppr[i] > 0
-            num_nonzero = nonzero_mask.sum().item()
-            num_zero = ppr[i].numel() - num_nonzero
-            min_val, max_val = (
-                ppr[i][nonzero_mask].min().item(),
-                ppr[i][nonzero_mask].max().item(),
-            )
+            # Gowalla sets its threshold from positive weights in each row.
+            values = torch.as_tensor(ppr[i])
             threshold = (
                 0.0001
                 if args.pruning == "absolute"
-                else torch.quantile(ppr[i][nonzero_mask].float(), 0.9)
+                else torch.quantile(values[values > 0].float(), 0.9)
             )
-            num_effective = (ppr[i] > threshold).sum().item()
-            ppr[i] = ppr[i].where(
-                ppr[i] > threshold, torch.tensor(0.0, dtype=ppr[i].dtype)
-            )
-            col_indices = torch.nonzero(ppr[i] > 0).squeeze()
-            nonzero_values = ppr[i][col_indices]
+            # Preserve the original weights and strict cutoff, including at
+            # ties.
+            col_indices = torch.nonzero(values > threshold, as_tuple=True)[0]
+            nonzero_values = values[col_indices]
             row_indices = torch.full_like(col_indices, node)
-            if nonzero_values.dim() == 0:
-                nonzero_values = nonzero_values.unsqueeze(0)
-            if col_indices.dim() == 0:
-                col_indices = col_indices.unsqueeze(0)
-            if row_indices.dim() == 0:
-                row_indices = row_indices.unsqueeze(0)
             all_nonzero_values[i].append(nonzero_values)
             all_col_indices[i].append(col_indices)
             all_row_indices[i].append(row_indices)
+    # Store each order separately so training can take matching sampled
+    # subgraphs.
     PPM = {}
     for i in range(1, order + 1):
         if not all_nonzero_values[i]:

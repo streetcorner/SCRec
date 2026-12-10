@@ -1,3 +1,4 @@
+# Keep local Python caches and generated experiment artifacts out of Git.
 __pycache__/
 *.py[cod]
 .ruff_cache/

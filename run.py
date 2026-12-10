@@ -1,4 +1,8 @@
-"""Run validation search or refit a selected SCRec configuration on one GPU."""
+"""Runs SCRec validation, grid search and final refitting on one GPU.
+
+Use `--stage validate` for one preset, `--stage search` for the full grid, and
+`--stage refit` to train on merged interactions for the selected epoch count.
+"""
 
 import argparse
 import hashlib
@@ -29,6 +33,7 @@ def write(path, obj):
 
 @contextmanager
 def exclusive(path):
+    """Serializes graph construction for concurrent trials sharing a cache key."""
     import fcntl
 
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -38,6 +43,7 @@ def exclusive(path):
 
 
 def operators(work, dataset, split, cfg, workers):
+    """Returns the cache path for the requested split and graph settings."""
     import random
     from types import SimpleNamespace
 
@@ -51,6 +57,8 @@ def operators(work, dataset, split, cfg, workers):
     digest = matrix_digest(matrix)
     if digest != read(ROOT / "configs/splits.json")[dataset][split]:
         raise ValueError(f"Unexpected {dataset}/{split}. Run prepare.py --verify-only.")
+    # Input coordinates, operator settings and builder code all determine cache
+    # identity.
     settings = dict(
         matrix=digest,
         order=cfg["order"],
@@ -65,6 +73,8 @@ def operators(work, dataset, split, cfg, workers):
         settings[name] = hashlib.sha256((ROOT / "src" / name).read_bytes()).hexdigest()
     key = hashlib.sha256(json.dumps(settings, sort_keys=True).encode()).hexdigest()[:16]
     cache = work / "graphs" / dataset / f"{split}-{key}"
+    # Other trials can reuse the cache once both operators and the manifest are
+    # ready.
     with exclusive(cache.with_suffix(".lock")):
         if not cache.exists():
             with tempfile.TemporaryDirectory(dir=cache.parent) as stage:
@@ -99,6 +109,7 @@ def operators(work, dataset, split, cfg, workers):
 
 
 def launch(folder, settings, env):
+    """Runs a training subprocess and retains its configuration and log together."""
     folder.mkdir(parents=True, exist_ok=False)
     write(folder / "run.json", settings)
     with (folder / "training.log").open("w") as stream:
@@ -117,6 +128,7 @@ def launch(folder, settings, env):
             stdout=stream,
             stderr=subprocess.STDOUT,
         )
+    # Skip candidates with nonfinite loss. Surface other training failures.
     if proc.returncode:
         if settings["phase"] == "search" and "AssertionError: Nonfinite loss" in (
             folder / "training.log"
@@ -127,6 +139,7 @@ def launch(folder, settings, env):
 
 
 def run(args):
+    """Executes the selected phase and writes its checkpoint or selection record."""
     work = args.work_dir.resolve()
     data = work / "data" / args.dataset
     cfg = read(ROOT / "configs" / f"{args.dataset}.json")
@@ -137,6 +150,7 @@ def run(args):
     phase = args.stage
     if args.selection and phase != "refit":
         raise ValueError("--selection applies to refit")
+    # A saved selection is valid only for the same dataset and training split.
     if args.selection:
         selected = read(args.selection)
         if (
@@ -153,6 +167,8 @@ def run(args):
         raise FileExistsError(
             f"Existing run at {output}. Choose a new --output directory."
         )
+    # Use the same Python hash seed and CPU thread limits across trial
+    # subprocesses.
     env = os.environ.copy()
     env.update(
         PYTHONHASHSEED="42",
@@ -161,9 +177,12 @@ def run(args):
         MKL_NUM_THREADS="1",
         OPENBLAS_NUM_THREADS="1",
     )
+    # Validation and final fitting each build a graph from their own visible
+    # interactions.
     split = "merged" if phase == "refit" else "train"
     label_name = "test" if phase == "refit" else "validation"
-    # The train process reads test labels only after the refit checkpoint has been saved.
+    # The train process reads test labels only after the refit checkpoint has
+    # been saved.
     if (
         phase != "refit"
         and matrix_digest(load_npz(data / "validation.npz"))
@@ -182,6 +201,7 @@ def run(args):
     }
     train_args.update(data=args.dataset, global_operator="p12")
     if phase == "refit":
+        # The locked epoch count controls when the single final fit stops.
         settings["test_sha256"] = read(ROOT / "configs/splits.json")[args.dataset][
             "test"
         ]
@@ -193,6 +213,7 @@ def run(args):
         launch(output, dict(settings, args=train_args), env)
         print((output / "final_metrics.json").read_text())
         return
+    # Validation runs the preset. Search runs the full grid in order.
     output.mkdir(parents=True, exist_ok=False)
     candidates = []
     trials = list(enumerate(GRID))
@@ -226,6 +247,7 @@ def run(args):
             )
     if not candidates:
         raise RuntimeError("No valid candidate")
+    # Resolve validation ties by earlier epoch, then by the original grid order.
     winner = min(
         candidates, key=lambda r: (-r["validation_recall20"], r["epochs"], r["grid_id"])
     )

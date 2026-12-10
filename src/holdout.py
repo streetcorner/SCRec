@@ -1,10 +1,11 @@
-"""Seeded per-user validation holdout with train support for each user and item."""
+"""Derives the Gowalla and Tmall validation splits from their training interactions."""
 
 import numpy as np
 from scipy.sparse import coo_matrix
 
 
 def holdout(original, seed):
+    """Holds out 2/9 of the interactions while preserving user and item support."""
     original = original.tocsr(copy=True)
     original.sort_indices()
     coo = original.tocoo()
@@ -15,6 +16,7 @@ def holdout(original, seed):
         lo, hi = original.indptr[user : user + 2]
         if hi > lo:
             protected[rng.integers(lo, hi)] = True
+    # Protect any item left uncovered by the per-user reservations.
     order = np.argsort(coo.col, kind="stable")
     counts = np.bincount(coo.col, minlength=original.shape[1])
     offsets = np.r_[0, np.cumsum(counts)]
@@ -23,6 +25,7 @@ def holdout(original, seed):
             indices = order[offsets[item] : offsets[item + 1]]
             if not protected[indices].any():
                 protected[rng.choice(indices)] = True
+    # Cap each user's quota by the number of unprotected interactions.
     target = int(np.floor(coo.nnz * 2 / 9 + 0.5))
     degree = np.diff(original.indptr)
     capacity = np.bincount(coo.row[~protected], minlength=original.shape[0])
@@ -37,6 +40,7 @@ def holdout(original, seed):
             np.argsort(-(ideal[tie_order] - quotas[tie_order]), kind="stable")
         ]
         quotas[priority[: min(target - int(quotas.sum()), len(priority))]] += 1
+    # Sample the allocated quota per user in the canonical interaction order.
     selected = np.zeros(coo.nnz, dtype=bool)
     for user, quota in enumerate(quotas):
         if quota:

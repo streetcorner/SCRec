@@ -1,3 +1,4 @@
+# Conda environment for the released RTX 3090 experiments.
 name: screc
 channels:
   - conda-forge

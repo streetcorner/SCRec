@@ -1,4 +1,4 @@
-"""Exercise graph construction, validation selection and refit scoring on a tiny graph."""
+"""Exercises the public graph, validation and refit paths on a small CPU-friendly fixture."""
 
 import json
 import os
@@ -21,6 +21,7 @@ from matrices import matrix_digest
 
 
 def main():
+    # Reserve distinct validation and test items for each user.
     rng = np.random.default_rng(42)
     users, items = 64, 96
     train_rows, train_cols, val_cols, test_cols = [], [], [], []
@@ -44,6 +45,7 @@ def main():
         OPENBLAS_NUM_THREADS="1",
         PYTHONHASHSEED="42",
     )
+    # Use the Yelp model settings but train for a single epoch in each phase.
     args = json.loads((ROOT / "configs/yelp.json").read_text())
     for key in ("epochs", "dataset", "pruning"):
         args.pop(key)
@@ -53,6 +55,8 @@ def main():
         tmp = Path(temp)
         save_npz(tmp / "validation.npz", val)
         save_npz(tmp / "test.npz", test)
+        # Exercise both pruning rules and rebuild the graph after merging
+        # validation.
         for phase, edges, pruning in [
             ("search", train, "quantile"),
             ("refit", (train + val).tocoo(), "absolute"),
@@ -75,6 +79,7 @@ def main():
             settings = dict(
                 phase=phase, args=args, training_matrix=str(inputs), operators=str(op)
             )
+            # Supply only the label matrix that is visible in this phase.
             if phase == "search":
                 settings["validation_matrix"] = str(tmp / "validation.npz")
             else:
@@ -88,6 +93,7 @@ def main():
                 if (out / "training.log").exists():
                     print((out / "training.log").read_text(), flush=True)
                 raise
+            # Check the validation checkpoint or the refit's saved predictions.
             if phase == "search":
                 assert (out / "best_checkpoint.pt").exists() and not (
                     out / "final_metrics.json"

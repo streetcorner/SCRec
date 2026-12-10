@@ -1,4 +1,7 @@
-"""Independent HiPPR source rows, computed in deterministic row order."""
+"""Computes independent HiPPR source rows in a forked CPU worker pool.
+
+Workers inherit read-only graph matrices and return results in source order.
+"""
 
 import multiprocessing as mp
 
@@ -16,8 +19,10 @@ def _row(node):
 
 
 def iter_parallel(matrices, counts, eps, alpha, order, workers):
+    """Yields each vertex ID and its unpruned diffusion weights for every order."""
     global _STATE
     _STATE = (matrices, counts, eps, alpha, order)
+    # Warm up the kernels before forking and cross-check the first result.
     expected = _row(0)
     with mp.get_context("fork").Pool(workers) as pool:
         for node, ppr in pool.imap(_row, range(counts[0]), chunksize=8):

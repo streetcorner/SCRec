@@ -1,1 +1,2 @@
+# Normalize text files to LF across operating systems.
 * text=auto eol=lf

@@ -1,3 +1,4 @@
+# Rebuild the datasets and exercise validation and refitting on a small graph.
 name: Reproducibility checks
 on:
   push:

@@ -1,4 +1,8 @@
-"""Fetch pinned benchmark artifacts and reconstruct the public SCRec splits."""
+"""Reconstructs and verifies the inputs for SCRec training and evaluation.
+
+Run `python prepare.py DATASET` to populate the work directory. The
+`--verify-only` option checks existing matrices against the published splits.
+"""
 
 import argparse
 import hashlib
@@ -20,6 +24,8 @@ ROOT = Path(__file__).resolve().parent
 DATASETS = ("yelp", "gowalla", "tmall")
 LIGHTGCL = "https://raw.githubusercontent.com/HKUDS/LightGCL/5590453ad86782f58017e58d0b698d7f32175be3/data"
 HCCF = "https://raw.githubusercontent.com/akaxlh/HCCF/44fd8198fe4104c88fb68ff5e64dc3244620aa2b/Data"
+# Check each upstream artifact against its pinned checksum before deserializing
+# it.
 SOURCES = {
     "yelp": [
         (
@@ -51,6 +57,7 @@ SOURCES = {
 
 
 def verify(folder, dataset):
+    """Checks that every reconstructed split has its released interaction order."""
     expected = json.loads((ROOT / "configs/splits.json").read_text())[dataset]
     for name, digest in expected.items():
         matrix = load_npz(folder / f"{name}.npz")
@@ -60,10 +67,12 @@ def verify(folder, dataset):
 
 
 def fetch(folder, spec):
+    """Returns a verified download, reusing the cached artifact when available."""
     name, url, digest = spec
     folder.mkdir(parents=True, exist_ok=True)
     target = folder / name
     if not target.exists():
+        # Keep partial downloads out of the cache if a request fails.
         with tempfile.NamedTemporaryFile(dir=folder, delete=False) as stream:
             temp = Path(stream.name)
         try:
@@ -83,6 +92,7 @@ def fetch(folder, spec):
 
 
 def rar_member(archive, member):
+    """Reads one member of the Yelp archive using an installed RAR-capable tool."""
     for program in ("bsdtar", "unrar", "tar"):
         exe = shutil.which(program)
         if exe:
@@ -102,11 +112,13 @@ def rar_member(archive, member):
 
 
 def prepare(dataset, work):
+    """Builds train, validation, test and merged matrices for one benchmark."""
     target = work / "data" / dataset
     if target.is_dir():
         verify(target, dataset)
         return
     files = [fetch(work / "downloads" / dataset, spec) for spec in SOURCES[dataset]]
+    # Yelp supplies validation labels. Gowalla and Tmall require a holdout.
     if dataset == "yelp":
         train, valid, test = [
             pickle.loads(rar_member(files[0], f"yelp/{n}Mat.pkl")).tocoo()
@@ -122,6 +134,8 @@ def prepare(dataset, work):
         else:
             original, test = [pickle.loads(path.read_bytes()).tocoo() for path in files]
         train, valid = holdout(original, 20261110)
+    # Refitting assumes that train and validation are disjoint from the test
+    # labels.
     if (
         train.shape != valid.shape
         or train.shape != test.shape
@@ -131,6 +145,7 @@ def prepare(dataset, work):
     ):
         raise ValueError("Split shapes or overlap check failed")
     target.parent.mkdir(parents=True, exist_ok=True)
+    # Publish the four matrices together after all their fingerprints match.
     with tempfile.TemporaryDirectory(dir=target.parent) as stage:
         ready = Path(stage) / dataset
         ready.mkdir()

@@ -1,4 +1,8 @@
-"""Independently score saved top-40 rankings against the reconstructed test split."""
+"""Independently scores saved top-40 rankings against the reconstructed test split.
+
+Run `python verify.py DATASET` after refitting to compare against the recorded
+seed-42 reference. Only the predictions and split matrices are needed.
+"""
 
 import argparse
 import json
@@ -11,10 +15,13 @@ from prepare import DATASETS, ROOT, verify
 
 
 def check(dataset, data, rankings, atol):
+    """Checks split identity, ranking validity and macro-averaged test metrics."""
     verify(data, dataset)
     test = load_npz(data / "test.npz").tocsr()
     seen = load_npz(data / "merged.npz").tocsr()
     reference = json.loads((ROOT / "configs/reference.json").read_text())[dataset]
+    # The archive must have exactly one row per user with at least one test
+    # item.
     eligible = np.flatnonzero(np.diff(test.indptr))
     with np.load(rankings, allow_pickle=False) as saved:
         users, top = saved["user_id"], saved["top40"]
@@ -30,11 +37,14 @@ def check(dataset, data, rankings, atol):
             or np.any(np.diff(np.sort(top, axis=1), axis=1) == 0)
         ):
             raise ValueError("Invalid item IDs or duplicate recommendations")
+        # Known interactions from either component of the refit split must be
+        # masked.
         if np.any(np.asarray(seen[np.repeat(users, 40), top.ravel()])):
             raise ValueError(
                 "Ranking contains known training or validation interactions"
             )
         hit = np.asarray(test[np.repeat(users, 40), top.ravel()]).reshape(top.shape) > 0
+        # Gather all hits once, then score the two cutoffs independently.
         counts = np.diff(test.indptr)[users]
         discounts = 1 / np.log2(np.arange(40) + 2)
         ideal = np.cumsum(discounts)
@@ -47,11 +57,14 @@ def check(dataset, data, rankings, atol):
                 ]
             )
             names.extend([f"recall@{k}", f"ndcg@{k}"])
+        # Recomputing the saved per-user scores has its own tight numerical
+        # tolerance.
         scores = np.column_stack(scores)
         if list(saved["metric_names"]) != names or not np.allclose(
             scores, saved["metrics"], rtol=0, atol=1e-12
         ):
             raise ValueError("Stored per-user scores do not match the rankings")
+    # The caller's tolerance applies to macro averages against the recorded run.
     observed = dict(zip(names, scores.mean(0)))
     for name, value in observed.items():
         print(
