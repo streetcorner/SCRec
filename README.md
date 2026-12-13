@@ -72,7 +72,7 @@ All three validation-selected configurations use zero edge dropout.
 
 ¹ Keep entries strictly above the cutoff. For Gowalla, compute the quantile over positive entries separately for each source row and order.
 
-Shared settings: embedding dimension 64, AdamW learning rate 0.003, weight decay 0.001, 1% warmup followed by cosine decay, 256 seed users per batch, fanouts [10, 5], maximum simplicial order 2, diffusion α = 0.15 and ε = 1e-8. Graph construction samples 1% of eligible co-occurrence pairs per neighborhood, with at least one pair when available. The historical thresholds are item–item count ≥ 3 and user–user count > 3. The alignment term uses λ₁. The `inter_batch` field is retained for compatibility with archived configurations. [Yelp defaults](configs/yelp.json) · [Gowalla defaults](configs/gowalla.json) · [Tmall defaults](configs/tmall.json)
+Shared settings: embedding dimension 64, AdamW learning rate 0.003, weight decay 0.001, 1% warmup followed by cosine decay, 256 seed users per batch, fanouts [10, 5], maximum simplicial order 2, diffusion α = 0.15 and ε = 1e-8. Graph construction samples 1% of eligible co-occurrence pairs per neighborhood, with at least one pair when available. Both user pairs and item pairs are eligible when they share at least three neighbors (ω ≥ 3). The alignment term uses λ₁. The `inter_batch` field is retained for compatibility with archived configurations. [Yelp defaults](configs/yelp.json) · [Gowalla defaults](configs/gowalla.json) · [Tmall defaults](configs/tmall.json)
 
 ### Validate a default, then optionally refit it
 

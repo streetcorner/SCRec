@@ -20,6 +20,20 @@ from cal_ppm import construct_full_graph, cal_ppm
 from matrices import matrix_digest
 
 
+def check_pair_threshold(tmp):
+    """Test both sides with a single candidate, so sampling is deterministic."""
+    for weight in (2, 3, 4):
+        for side in ("user", "item"):
+            block = np.zeros((9, weight))
+            block[[1, 8], :] = 1
+            adj = coo_matrix(block if side == "user" else block.T)
+            graph = construct_full_graph(adj, tmp / f"{side}-{weight}.pt")
+            offset = 0 if side == "user" else adj.shape[0]
+            src, dst = graph.edge_index
+            mask = (src == offset + 1) & (dst == offset + 8)
+            assert graph.edge_attr[mask].tolist() == ([weight] if weight >= 3 else [])
+
+
 def main():
     # Reserve distinct validation and test items for each user.
     rng = np.random.default_rng(42)
@@ -53,6 +67,7 @@ def main():
     torch.set_num_threads(1)
     with tempfile.TemporaryDirectory() as temp:
         tmp = Path(temp)
+        check_pair_threshold(tmp)
         save_npz(tmp / "validation.npz", val)
         save_npz(tmp / "test.npz", test)
         # Exercise both pruning rules and rebuild the graph after merging

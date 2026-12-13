@@ -7,6 +7,7 @@ and triangles enumerated on the same graph.
 import os.path as osp
 import random
 from collections import defaultdict
+from itertools import combinations
 
 import networkx as nx
 import numpy as np
@@ -20,11 +21,21 @@ from tqdm import tqdm
 from parallel_push import iter_parallel
 
 
+def _eligible_pairs(neighbors, counts):
+    """Apply the same inclusive threshold to unordered user and item pairs."""
+    pairs = []
+    for a, b in combinations(neighbors, 2):
+        # Counts are stored by increasing ID, but sets may iterate in either order.
+        pair = (a, b) if a < b else (b, a)
+        weight = counts[pair]
+        if weight >= 3:
+            pairs.append((pair, weight))
+    return pairs
+
+
 def construct_full_graph(adj, graph_path):
     """Samples same-type co-occurrences and adds them to the user-item edges."""
     print("Constructing item and user co-occurrence graphs...")
-    item_threshold = 3
-    user_threshold = 3
     num_users, num_items = adj.shape
     user_item_dict = defaultdict(set)
     item_user_dict = defaultdict(set)
@@ -58,12 +69,7 @@ def construct_full_graph(adj, graph_path):
     # fixed seed.
     for items in user_item_dict.values():
         items = list(items)
-        pairs = [
-            ((items[i], items[j]), item_cooccur[items[i], items[j]])
-            for i in range(len(items))
-            for j in range(i + 1, len(items))
-            if item_cooccur[items[i], items[j]] >= item_threshold
-        ]
+        pairs = _eligible_pairs(items, item_cooccur)
         if not pairs:
             continue
         sample_size = max(1, int(len(pairs) * 0.01))
@@ -82,15 +88,9 @@ def construct_full_graph(adj, graph_path):
     print(
         f"  Avg edge weight   : {(adj_item.data.mean() if adj_item.nnz > 0 else 'N/A')}"
     )
-    # A user pair must exceed the threshold, while an item pair may equal it.
     for users in item_user_dict.values():
         users = list(users)
-        pairs = [
-            ((users[i], users[j]), user_cooccur[users[i], users[j]])
-            for i in range(len(users))
-            for j in range(i + 1, len(users))
-            if user_cooccur[users[i], users[j]] > user_threshold
-        ]
+        pairs = _eligible_pairs(users, user_cooccur)
         if not pairs:
             continue
         sample_size = max(1, int(len(pairs) * 0.01))
