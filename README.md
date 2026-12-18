@@ -65,11 +65,11 @@ Yelp uses the upstream HCCF train, validation and test matrices. Gowalla and Tma
 
 We selected each configuration by validation Recall@20 over λ₁ ∈ {0.01, 0.05}, temperature τ ∈ {0.10, 0.15} and edge dropout ∈ {0, 0.10}, training each candidate for 100 epochs and scoring it on validation after every epoch. The final model is trained from scratch on train + validation for the number of epochs at which the selected candidate scored best.
 
-| Dataset | Layers | λ₁ | τ | Dropout | HiPPR pruning | Final epochs |
-|---|---:|---:|---:|---:|---|---:|
-| [Yelp](configs/yelp.json) | 2 | 0.05 | 0.10 | 0 | Absolute, 1e-4 | 90 |
-| [Gowalla](configs/gowalla.json) | 2 | 0.01 | 0.10 | 0 | Row quantile, 0.90 | 92 |
-| [Tmall](configs/tmall.json) | 1 | 0.05 | 0.10 | 0 | Absolute, 1e-4 | 98 |
+| Dataset | Layers | λ₁ | τ | Dropout | HiPPR pruning | Final epochs | Config file |
+|---|---:|---:|---:|---:|---|---:|---|
+| Yelp | 2 | 0.05 | 0.10 | 0 | Absolute, 1e-4 | 90 | [yelp.json](configs/yelp.json) |
+| Gowalla | 2 | 0.01 | 0.10 | 0 | Row quantile, 0.90 | 92 | [gowalla.json](configs/gowalla.json) |
+| Tmall | 1 | 0.05 | 0.10 | 0 | Absolute, 1e-4 | 98 | [tmall.json](configs/tmall.json) |
 
 All datasets use:
 
