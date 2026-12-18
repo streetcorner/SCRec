@@ -65,7 +65,7 @@ Yelp uses the upstream HCCF train, validation and test matrices. Gowalla and Tma
 
 We tuned λ₁ ∈ {0.01, 0.05}, temperature τ ∈ {0.10, 0.15} and edge dropout ∈ {0, 0.10} on the validation set. Each of the eight combinations trains for 100 epochs, and we keep the one with the highest Recall@20. The final model is then trained from scratch on train + validation, for as many epochs as that combination needed to reach its best score.
 
-| Dataset | Layers | λ₁ | HiPPR pruning | Config file |
+| Dataset | Layers | λ₁ | Diffusion pruning | Config file |
 |---|---:|---:|---|---|
 | Yelp | 2 | 0.05 | Absolute, 1e-4 | [yelp.json](configs/yelp.json) |
 | Gowalla | 2 | 0.01 | Row quantile, 0.90 | [gowalla.json](configs/gowalla.json) |
