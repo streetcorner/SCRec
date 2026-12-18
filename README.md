@@ -2,7 +2,7 @@
 
 **SCRec: Hierarchical Simplicial Modeling for Self-Supervised Recommendation** (AAAI 2027)
 
-SCRec learns user and item embeddings from implicit feedback. During training, it aligns a local graph encoder with a first-order simplicial diffusion view and concatenates the first- and second-order views for a second BPR ranking term. Inference uses only the local encoder. This repository covers graph construction, validation search, training and full-catalog evaluation on Yelp, Gowalla and Tmall.
+SCRec learns user and item embeddings from implicit feedback. During training, it aligns a local graph encoder with a first-order simplicial diffusion view and concatenates the first- and second-order views for a second BPR ranking term. Inference uses only the local encoder. Its simplicial diffusion extends our earlier work, [HPGNN](https://github.com/streetcorner/HPGNN) (IJCAI 2025). This repository covers graph construction, validation search, training and full-catalog evaluation on Yelp, Gowalla and Tmall.
 
 [Installation](#installation) · [Quick start](#quick-start) · [Data and splits](#data-and-splits) · [Configurations](#configurations) · [Evaluation](#evaluation) · [Citation](#citation)
 
@@ -96,14 +96,7 @@ The search saves the selected configuration in `selection.json` and each candida
 
 SCRec ranks the full item catalog for each user, masks the interactions used in training and averages Recall and NDCG at 20 and 40 over users with test interactions. The final model is evaluated once on the test set after its checkpoint is saved.
 
-`verify.py` recomputes the metrics from the saved top-40 rankings and compares them with the seed-42 values in [configs/reference.json](configs/reference.json), using an absolute tolerance of 0.001.
-
-## Implementation
-
-- `prepare.py` reconstructs the benchmark splits. `run.py` handles graph caches, the optional search and the final fit.
-- `src/gen_ppr.py` and `src/cal_ppm.py` implement simplicial diffusion and graph augmentation. For second-order diffusion, SCRec improves on the SOR-based residual push of Chen et al., extending it to pass residuals between vertices and their incident triangles. [Accelerating Personalized PageRank Vector Computation (KDD 2023)](https://doi.org/10.1145/3580305.3599251) · [AccPPR implementation](https://github.com/ccczhen/AccPPR)
-- `src/model.py` defines SCRec. `src/train.py` runs optimization and `src/evaluation.py` implements full-catalog ranking and checkpoint selection.
-- `configs/yelp.json`, `configs/gowalla.json` and `configs/tmall.json` store the validation-selected settings. `configs/splits.json` identifies each data split by its fingerprint. `configs/reference.json` supplies the seed-42 reference values for `verify.py`.
+`verify.py` recomputes the metrics from the saved top-40 rankings and compares them with the seed-42 values in `configs/reference.json`, using an absolute tolerance of 0.001.
 
 ## Citation
 
