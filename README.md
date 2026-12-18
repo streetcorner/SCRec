@@ -63,9 +63,9 @@ Yelp uses the upstream HCCF train, validation and test matrices. Gowalla and Tma
 
 ## Configurations
 
-We selected each configuration by validation Recall@20 over λ₁ ∈ {0.01, 0.05}, temperature τ ∈ {0.10, 0.15} and edge dropout ∈ {0, 0.10}, training each candidate for 100 epochs. The final model is trained from scratch on train + validation for the selected number of epochs.
+We selected each configuration by validation Recall@20 over λ₁ ∈ {0.01, 0.05}, temperature τ ∈ {0.10, 0.15} and edge dropout ∈ {0, 0.10}, training each candidate for 100 epochs and scoring it on validation after every epoch. The final model is trained from scratch on train + validation for the number of epochs at which the selected candidate scored best.
 
-| Dataset | Layers | λ₁ | τ | Dropout | HiPPR pruning | Epochs |
+| Dataset | Layers | λ₁ | τ | Dropout | HiPPR pruning | Final epochs |
 |---|---:|---:|---:|---:|---|---:|
 | [Yelp](configs/yelp.json) | 2 | 0.05 | 0.10 | 0 | Absolute, 1e-4 | 90 |
 | [Gowalla](configs/gowalla.json) | 2 | 0.01 | 0.10 | 0 | Row quantile, 0.90 | 92 |
@@ -101,7 +101,7 @@ SCRec ranks the full item catalog for each user, masks the interactions used in 
 ## Implementation
 
 - `prepare.py` reconstructs the benchmark splits. `run.py` handles graph caches, the optional search and the final fit.
-- `src/gen_ppr.py` and `src/cal_ppm.py` implement simplicial diffusion and graph augmentation. For second-order diffusion, SCRec adapts the SOR-based residual push of Chen et al. to pass residuals between vertices and their incident triangles. [Accelerating Personalized PageRank Vector Computation (KDD 2023)](https://doi.org/10.1145/3580305.3599251) · [AccPPR implementation](https://github.com/ccczhen/AccPPR)
+- `src/gen_ppr.py` and `src/cal_ppm.py` implement simplicial diffusion and graph augmentation. For second-order diffusion, SCRec improves on the SOR-based residual push of Chen et al., extending it to pass residuals between vertices and their incident triangles. [Accelerating Personalized PageRank Vector Computation (KDD 2023)](https://doi.org/10.1145/3580305.3599251) · [AccPPR implementation](https://github.com/ccczhen/AccPPR)
 - `src/model.py` defines SCRec. `src/train.py` runs optimization and `src/evaluation.py` implements full-catalog ranking and checkpoint selection.
 - `configs/yelp.json`, `configs/gowalla.json` and `configs/tmall.json` store the validation-selected settings. `configs/splits.json` identifies each data split by its fingerprint. `configs/reference.json` supplies the seed-42 reference values for `verify.py`.
 
