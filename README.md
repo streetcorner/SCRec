@@ -1,54 +1,57 @@
 # SCRec
 
-**SCRec: Hierarchical Simplicial Modeling for Self-Supervised Recommendation**
+**SCRec: Hierarchical Simplicial Modeling for Self-Supervised Recommendation** (AAAI 2027)
 
-SCRec learns user and item embeddings from implicit feedback. It aligns a local graph encoder with a first-order simplicial diffusion view and concatenates the first- and second-order views for a second BPR ranking term. This repository contains the B1+B2 model, graph construction, validation search and full-catalog evaluation for Yelp, Gowalla and Tmall.
+SCRec learns user and item embeddings from implicit feedback. During training, it aligns a local graph encoder with a first-order simplicial diffusion view and concatenates the first- and second-order views for a second BPR ranking term. Inference uses only the local encoder. This repository covers graph construction, validation search, training and full-catalog evaluation on Yelp, Gowalla and Tmall.
 
-## Run SCRec
+[Installation](#installation) · [Quick start](#quick-start) · [Data and splits](#data-and-splits) · [Configurations](#configurations) · [Evaluation](#evaluation) · [Citation](#citation)
 
-The following commands reproduce the **Yelp train + validation refit** using the configuration selected on validation Recall@20. Use `gowalla` or `tmall` in the same commands for the other benchmarks.
+## Installation
+
+SCRec was developed on Linux x86-64 with one NVIDIA GeForce RTX 3090 (24 GiB) per training run. GPU training requires a driver compatible with CUDA 12.4.
 
 ```bash
 git clone https://github.com/streetcorner/SCRec.git
 cd SCRec
 conda env create -f environment.yml
 conda activate screc
+```
 
-# Yelp is distributed as a RAR archive. On Debian/Ubuntu:
-sudo apt-get install libarchive-tools
+[environment.yml](environment.yml) pins Python 3.9.13, PyTorch 2.4.0 and the matching PyTorch Geometric packages. Run `python tests/smoke.py` to check the installation on a small synthetic graph.
 
+## Quick start
+
+The Yelp data comes as a RAR archive, which needs `bsdtar` or `unrar`. On Debian or Ubuntu, run `sudo apt-get install libarchive-tools`.
+
+```bash
 python prepare.py yelp
-CUDA_VISIBLE_DEVICES=0 python run.py yelp --stage refit
+CUDA_VISIBLE_DEVICES=0 python run.py yelp
 python verify.py yelp
 ```
 
-The default stage is `refit`. The launcher starts one PyTorch process, builds the operators on the CPU, trains on the selected GPU and saves the final checkpoint, training log, configuration and test rankings in `work/runs/yelp/refit/`. Expect a longer first run while constructing the graphs. To reproduce all three released defaults:
+`prepare.py` downloads the data and builds the splits. `run.py` builds the diffusion operators on the CPU, trains on the combined training and validation sets with the selected configuration and evaluates on the test set. The checkpoint, training log, configuration and test rankings are saved in `work/runs/yelp/refit/`. The first run takes longer because it constructs the graph.
+
+Use `gowalla` or `tmall` in the same commands for the other datasets. To run all three:
 
 ```bash
 python prepare.py all
 for dataset in yelp gowalla tmall; do
-  CUDA_VISIBLE_DEVICES=0 python run.py "$dataset" --output "work/reproduction/$dataset"
-  python verify.py "$dataset" --rankings "work/reproduction/$dataset/per_user_test.npz"
+  CUDA_VISIBLE_DEVICES=0 python run.py "$dataset" --output "work/all/$dataset"
+  python verify.py "$dataset" --rankings "work/all/$dataset/per_user_test.npz"
 done
 ```
 
-## Environment and resources
-
-Reference experiments used Linux x86-64 and **one NVIDIA GeForce RTX 3090 (24 GiB) per training run**, with NCCL and the CUDA 12.4 build of PyTorch. The experiment's Conda environment used Python 3.9.13. The YAML recreates the Python runtime and pins the scientific packages and matching PyG binary wheels. A CUDA 12.4-compatible NVIDIA driver is required for GPU training.
-
-| Component | Reference version |
+| Option | Use |
 |---|---|
-| Python / PyTorch | 3.9.13 / 2.4.0+cu124 |
-| PyTorch Geometric | 2.1.0.post1 distribution (reports 2.1.0 on import) |
-| torch-scatter / torch-sparse | 2.1.2+pt24cu124 / 0.6.18+pt24cu124 |
-| NumPy / SciPy / Numba | 1.26.3 / 1.13.1 / 0.60.0 |
-| NetworkX / Transformers | 3.0 / 4.53.2 |
+| `--workers 2` | Reduce the number of CPU processes for graph construction (default 8) |
+| `--work-dir PATH` | Relocate data, graph caches and default outputs. Pass it to every command. |
+| `--output PATH` | Save a run in a new directory. Existing runs are never overwritten. |
 
-The default graph builder uses eight CPU processes. Use `--workers 2` to reduce parallelism. Allow sufficient host RAM and disk for the sparse diffusion operators, particularly on Gowalla. Put `--work-dir /path/to/large/disk/screc` on **each** command to relocate downloads, data, graph caches and default outputs. Search and refit use separate graph caches. The launcher reuses completed matching caches. Supply a fresh `--output` to repeat a run while preserving its artifacts.
+The diffusion operators need substantial RAM and disk space, particularly on Gowalla.
 
 ## Data and splits
 
-`prepare.py` downloads immutable upstream artifacts, checks their SHA-256 before reading them, and creates four SciPy sparse matrices per dataset: `train.npz`, `validation.npz`, `test.npz` and `merged.npz`. Each matrix is users × items. The preparation checks disjointness and verifies the shape and ordered interaction IDs against the reference split fingerprints.
+`prepare.py` downloads pinned upstream files, checks their SHA-256 and writes `train.npz`, `validation.npz`, `test.npz` and `merged.npz` for each dataset. Each file is a sparse users × items matrix.
 
 | Dataset | Users | Items | Train | Validation | Test | Train / validation / test |
 |---|---:|---:|---:|---:|---:|---|
@@ -58,42 +61,25 @@ The default graph builder uses eight CPU processes. Use `--workers 2` to reduce 
 
 Yelp uses the upstream HCCF train, validation and test matrices. Gowalla and Tmall keep the LightGCL test sets and draw validation interactions from the released training set. We hold out 2/9 of that set using per-user quotas and split seed `20261110`, retaining training support for each previously observed user and item. The merged matrix is the disjoint union of training and validation interactions. [HCCF Yelp archive](https://github.com/akaxlh/HCCF/blob/44fd8198fe4104c88fb68ff5e64dc3244620aa2b/Data/yelp.rar) · [LightGCL benchmark files](https://github.com/HKUDS/LightGCL/tree/5590453ad86782f58017e58d0b698d7f32175be3/data)
 
-## Model selection and defaults
+## Configurations
 
-For each dataset, we evaluated all eight combinations of alignment weight λ₁ ∈ {0.01, 0.05}, temperature τ ∈ {0.10, 0.15} and dropout ∈ {0, 0.10}. Each run used the training interactions for graph construction and fitting, and evaluated validation Recall@20 after each of 100 epochs. We selected the highest user-macro validation Recall@20, breaking ties by earlier epoch and then grid order. A candidate with nonfinite loss is ineligible. The refit rebuilds the graph on train + validation, reinitializes the model with seed 42 and trains for the selected number of epochs. The cosine scheduler retains its original 100-epoch horizon.
+We selected each configuration by validation Recall@20 over λ₁ ∈ {0.01, 0.05}, temperature τ ∈ {0.10, 0.15} and edge dropout ∈ {0, 0.10}, training each candidate for 100 epochs. The final model is trained from scratch on train + validation for the selected number of epochs.
 
-All three validation-selected configurations use zero edge dropout.
+| Dataset | Layers | λ₁ | τ | Dropout | HiPPR pruning | Epochs |
+|---|---:|---:|---:|---:|---|---:|
+| [Yelp](configs/yelp.json) | 2 | 0.05 | 0.10 | 0 | Absolute, 1e-4 | 90 |
+| [Gowalla](configs/gowalla.json) | 2 | 0.01 | 0.10 | 0 | Row quantile, 0.90 | 92 |
+| [Tmall](configs/tmall.json) | 1 | 0.05 | 0.10 | 0 | Absolute, 1e-4 | 98 |
 
-| Dataset | Layers | λ₁ | τ | HiPPR pruning¹ | Refit epochs |
-|---|---:|---:|---:|---|---:|
-| Yelp | 2 | 0.05 | 0.10 | Absolute, 1e-4 | 90 |
-| Gowalla | 2 | 0.01 | 0.10 | Row quantile, 0.90 | 92 |
-| Tmall | 1 | 0.05 | 0.10 | Absolute, 1e-4 | 98 |
+All datasets use:
 
-¹ Keep entries strictly above the cutoff. For Gowalla, compute the quantile over positive entries separately for each source row and order.
+- **Model.** Embedding dimension 64, simplicial order 2, diffusion α = 0.15 and ε = 1e-8.
+- **Optimization.** AdamW with learning rate 0.003 and weight decay 0.001, 1% warmup and a 100-epoch cosine schedule, 256 seed users per batch, fanouts [10, 5] and seed 42.
+- **Graph construction.** User pairs and item pairs are eligible when they share at least three neighbors. We sample 1% of the eligible pairs in each neighborhood, with at least one pair when available.
 
-Shared settings: embedding dimension 64, AdamW learning rate 0.003, weight decay 0.001, 1% warmup followed by cosine decay, 256 seed users per batch, fanouts [10, 5], maximum simplicial order 2, diffusion α = 0.15 and ε = 1e-8. Graph construction samples 1% of eligible co-occurrence pairs per neighborhood, with at least one pair when available. Both user pairs and item pairs are eligible when they share at least three neighbors (ω ≥ 3). The alignment term uses λ₁. The `inter_batch` field is retained for compatibility with archived configurations. [Yelp defaults](configs/yelp.json) · [Gowalla defaults](configs/gowalla.json) · [Tmall defaults](configs/tmall.json)
+### Repeat the model selection
 
-### Validate a default, then optionally refit it
-
-Each dataset has a checked-in default. To fit just that configuration on the training split and inspect its validation history, use the following Yelp example:
-
-```bash
-python prepare.py yelp
-CUDA_VISIBLE_DEVICES=0 python run.py yelp --stage validate
-```
-
-This writes the best validation checkpoint and its selected epoch to `work/runs/yelp/validate/`. To use that selection in a fresh train + validation refit:
-
-```bash
-CUDA_VISIBLE_DEVICES=0 python run.py yelp --stage refit --selection work/runs/yelp/validate/selection.json --output work/runs/yelp/refit-from-default
-```
-
-Use the published 90-epoch Yelp selection directly with the quick-start command above. The same validation-only and refit options work with the Gowalla and Tmall defaults.
-
-### Optional: repeat the search
-
-To repeat both phases for Yelp, run:
+To run the full search on Yelp and train the final model with the result:
 
 ```bash
 python prepare.py yelp
@@ -104,17 +90,13 @@ CUDA_VISIBLE_DEVICES=0 python run.py yelp --stage refit \
 python verify.py yelp --rankings work/runs/yelp/refit-from-search/per_user_test.npz
 ```
 
-The same two-stage procedure applies to Gowalla and Tmall. The search writes each trial's validation history and best checkpoint. Only the final refit reads test labels for scoring, after saving the fitted checkpoint.
+The search saves the selected configuration in `selection.json` and each candidate's validation history and best checkpoint in its own `grid_XX/` folder. Use `--stage validate` to train only the default configuration on the training split and record its validation history.
 
-## Evaluation and verification
+## Evaluation
 
-After refitting, SCRec evaluates the model once on the test set. It ranks the full item catalog for each user, masks interactions used in the final fit, and averages Recall and NDCG at 20 and 40 across users with test interactions.
+SCRec ranks the full item catalog for each user, masks the interactions used in training and averages Recall and NDCG at 20 and 40 over users with test interactions. The final model is evaluated once on the test set after its checkpoint is saved.
 
-`python prepare.py all --verify-only` checks the interaction fingerprints for each split. After training, run `python verify.py yelp` to recompute the metrics from the saved top-40 rankings and check that the recommendations exclude interactions used for fitting. Use `gowalla` or `tmall` to check the other datasets.
-
-For a fresh fit, the verifier compares each metric with the recorded seed-42 reference for this repository's train + validation refit. The default absolute tolerance is 0.001. See the paper for the benchmark results reported at AAAI.
-
-The repository smoke check builds both types of HiPPR operators and exercises validation selection and final scoring on a small graph. Run `python tests/smoke.py` in the environment above.
+`verify.py` recomputes the metrics from the saved top-40 rankings and compares them with the seed-42 values in [configs/reference.json](configs/reference.json), using an absolute tolerance of 0.001.
 
 ## Implementation
 
@@ -137,3 +119,7 @@ Qiyao Peng is the corresponding author.
   year      = {2027}
 }
 ```
+
+## License
+
+This code is distributed under the [MIT License](LICENSE).
