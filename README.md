@@ -17,7 +17,7 @@ conda env create -f environment.yml
 conda activate screc
 ```
 
-[environment.yml](environment.yml) pins Python 3.9.13, PyTorch 2.4.0 and the matching PyTorch Geometric packages. Run `python tests/smoke.py` to check the installation on a small synthetic graph.
+[environment.yml](environment.yml) pins Python 3.9.13, PyTorch 2.4.0 and the matching PyTorch Geometric packages. The [smoke test](tests/smoke.py) checks the installation on a small synthetic graph: `python tests/smoke.py`.
 
 ## Quick start
 
@@ -29,7 +29,7 @@ CUDA_VISIBLE_DEVICES=0 python run.py yelp
 python verify.py yelp
 ```
 
-`prepare.py` downloads the data and builds the splits. `run.py` builds the diffusion operators on the CPU, trains on the combined training and validation sets with the selected configuration and evaluates on the test set. The checkpoint, training log, configuration and test rankings are saved in `work/runs/yelp/refit/`. The first run takes longer because it constructs the graph.
+[`prepare.py`](prepare.py) downloads the data and builds the splits. [`run.py`](run.py) builds the diffusion operators on the CPU, trains on the combined training and validation sets with the selected configuration and evaluates on the test set. The checkpoint, training log, configuration and test rankings are saved in `work/runs/yelp/refit/`. The first run takes longer because it constructs the graph.
 
 Use `gowalla` or `tmall` in the same commands for the other datasets. To run all three:
 
@@ -63,17 +63,17 @@ Yelp uses the upstream HCCF train, validation and test matrices. Gowalla and Tma
 
 ## Configurations
 
-We selected each configuration by validation Recall@20 over λ₁ ∈ {0.01, 0.05}, temperature τ ∈ {0.10, 0.15} and edge dropout ∈ {0, 0.10}, training each candidate for 100 epochs and scoring it on validation after every epoch. The final model is trained from scratch on train + validation for the number of epochs at which the selected candidate scored best.
+We tuned λ₁ ∈ {0.01, 0.05}, temperature τ ∈ {0.10, 0.15} and edge dropout ∈ {0, 0.10} on the validation set. Each of the eight combinations trains for 100 epochs, and we keep the one with the highest Recall@20. The final model is then trained from scratch on train + validation, for as many epochs as that combination needed to reach its best score.
 
-| Dataset | Layers | λ₁ | τ | Dropout | HiPPR pruning | Final epochs | Config file |
-|---|---:|---:|---:|---:|---|---:|---|
-| Yelp | 2 | 0.05 | 0.10 | 0 | Absolute, 1e-4 | 90 | [yelp.json](configs/yelp.json) |
-| Gowalla | 2 | 0.01 | 0.10 | 0 | Row quantile, 0.90 | 92 | [gowalla.json](configs/gowalla.json) |
-| Tmall | 1 | 0.05 | 0.10 | 0 | Absolute, 1e-4 | 98 | [tmall.json](configs/tmall.json) |
+| Dataset | Layers | λ₁ | HiPPR pruning | Config file |
+|---|---:|---:|---|---|
+| Yelp | 2 | 0.05 | Absolute, 1e-4 | [yelp.json](configs/yelp.json) |
+| Gowalla | 2 | 0.01 | Row quantile, 0.90 | [gowalla.json](configs/gowalla.json) |
+| Tmall | 1 | 0.05 | Absolute, 1e-4 | [tmall.json](configs/tmall.json) |
 
 All datasets use:
 
-- **Model.** Embedding dimension 64, simplicial order 2, diffusion α = 0.15 and ε = 1e-8.
+- **Model.** Embedding dimension 64, simplicial order 2, diffusion α = 0.15 and ε = 1e-8, temperature τ = 0.10 and no edge dropout.
 - **Optimization.** AdamW with learning rate 0.003 and weight decay 0.001, 1% warmup and a 100-epoch cosine schedule, 256 seed users per batch, fanouts [10, 5] and seed 42.
 - **Graph construction.** User pairs and item pairs are eligible when they share at least three neighbors. We sample 1% of the eligible pairs in each neighborhood, with at least one pair when available.
 
@@ -96,7 +96,7 @@ The search saves the selected configuration in `selection.json` and each candida
 
 SCRec ranks the full item catalog for each user, masks the interactions used in training and averages Recall and NDCG at 20 and 40 over users with test interactions. The final model is evaluated once on the test set after its checkpoint is saved.
 
-`verify.py` recomputes the metrics from the saved top-40 rankings and compares them with the seed-42 values in `configs/reference.json`, using an absolute tolerance of 0.001.
+[`verify.py`](verify.py) recomputes the metrics from the saved top-40 rankings and compares them with the seed-42 values in [`configs/reference.json`](configs/reference.json), using an absolute tolerance of 0.001.
 
 ## Citation
 
